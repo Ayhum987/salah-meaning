@@ -1,0 +1,122 @@
+:root {
+  --bg: #000000;
+  --panel: #14161c;
+  --text: #ffffff;
+  --dim: #7d8290;
+  --faint: #4a4e58;
+  --accent: #7fe3c4;
+  --focus: #7fe3c4;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  overflow: hidden;
+}
+
+#app { width: 100%; height: 100%; position: relative; }
+
+.screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 24px;
+}
+.hidden { display: none !important; }
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 12px;
+}
+.header h1 { font-size: 28px; font-weight: 600; }
+.header.slim { font-size: 17px; color: var(--accent); margin-bottom: 8px; }
+
+/* Setup rows */
+.rows { display: flex; flex-direction: column; gap: 6px; flex: 1; min-height: 0; }
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  background: var(--panel);
+  color: var(--text);
+  border: 2px solid transparent;
+  border-radius: 14px;
+  padding: 10px 16px;
+  font: inherit;
+  font-size: 18px;
+  text-align: left;
+}
+.row-label { color: var(--dim); }
+.row-value { font-weight: 600; text-align: right; }
+
+.focusable:focus { outline: none; border-color: var(--focus); }
+
+.dock { display: flex; justify-content: center; margin-top: 10px; }
+.primary {
+  background: var(--accent);
+  color: #000;
+  border: 3px solid transparent;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 22px;
+  font-weight: 700;
+  padding: 10px 56px;
+}
+.primary:focus { outline: none; border-color: #ffffff; }
+
+.note { color: var(--dim); font-size: 14px; text-align: center; margin-top: 10px; }
+
+/* Calibration and done */
+.center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  gap: 16px;
+}
+.big { font-size: 34px; font-weight: 700; }
+.mid { font-size: 22px; color: var(--dim); max-width: 480px; }
+.count { font-size: 72px; font-weight: 700; color: var(--accent); }
+
+/* Prayer page */
+.page {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45em;
+  font-size: 26px;
+  line-height: 1.28;
+}
+.page-title { font-size: 0.7em; color: var(--accent); font-weight: 600; }
+.line { color: var(--faint); transition: color 0.15s; }
+.line .say { display: block; font-size: 0.72em; font-style: italic; }
+.line .num { font-size: 0.62em; margin-right: 0.35em; vertical-align: 0.15em; }
+.line.done { color: var(--dim); }
+.line.current { color: var(--text); font-weight: 600; }
+.line.current .say { color: var(--accent); font-weight: 400; }
+
+.footer {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--dim);
+}
+.pill { white-space: nowrap; }
+.pill.on::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ff5a5a; margin-right: 6px; }
+.pill.ok::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); margin-right: 6px; }
+.debug { margin-left: auto; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }

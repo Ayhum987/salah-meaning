@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="description" content="Shows the English meaning of what you recite in salah, following your movements and pauses.">
+  <meta name="application-name" content="Salah Meaning">
+  <meta name="mrbd-web-app-capable" content="yes">
+  <title>Salah Meaning</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+
+    <!-- Setup screen -->
+    <section id="setup" class="screen">
+      <header class="header">
+        <h1>Salah Meaning</h1>
+      </header>
+      <div class="rows" id="rows">
+        <button class="row focusable" data-key="prayer"><span class="row-label">Prayer</span><span class="row-value"></span></button>
+        <button class="row focusable" data-key="surah1"><span class="row-label">Surah in rakah 1</span><span class="row-value"></span></button>
+        <button class="row focusable" data-key="surah2"><span class="row-label">Surah in rakah 2</span><span class="row-value"></span></button>
+        <button class="row focusable" data-key="bismillah"><span class="row-label">Bismillah</span><span class="row-value"></span></button>
+        <button class="row focusable" data-key="pace"><span class="row-label">Pace when quiet</span><span class="row-value"></span></button>
+        <button class="row focusable" data-key="mic"><span class="row-label">Mic sensitivity</span><span class="row-value"></span></button>
+      </div>
+      <div class="dock">
+        <button id="start" class="primary focusable">Start</button>
+      </div>
+      <p class="note">Uses the mic and head motion only while praying. Sound is never saved or sent anywhere.</p>
+    </section>
+
+    <!-- Calibration screen -->
+    <section id="calibrate" class="screen hidden">
+      <div class="center">
+        <p class="big" id="cal-title">Stand still</p>
+        <p class="mid" id="cal-text">Look at the spot where you will do sujood.</p>
+        <p class="count" id="cal-count">3</p>
+      </div>
+    </section>
+
+    <!-- Prayer screen -->
+    <section id="pray" class="screen hidden">
+      <header class="header slim">
+        <span id="stage-label">Standing</span>
+        <span id="rakah-label">Rakah 1 of 2</span>
+      </header>
+      <div id="page" class="page"></div>
+      <footer class="footer">
+        <span id="mic-state" class="pill"></span>
+        <span id="motion-state" class="pill"></span>
+        <span id="debug" class="debug hidden"></span>
+      </footer>
+    </section>
+
+    <!-- Done screen -->
+    <section id="done" class="screen hidden">
+      <div class="center">
+        <p class="big">Prayer complete</p>
+        <p class="mid">May Allah accept it.</p>
+        <button id="again" class="primary focusable">Back to setup</button>
+      </div>
+    </section>
+
+  </div>
+  <script src="content.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
