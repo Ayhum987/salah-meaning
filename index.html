@@ -19,8 +19,7 @@
       </header>
       <div class="rows" id="rows">
         <button class="row focusable" data-key="prayer"><span class="row-label">Prayer</span><span class="row-value"></span></button>
-        <button class="row focusable" data-key="surah1"><span class="row-label">Surah in rakah 1</span><span class="row-value"></span></button>
-        <button class="row focusable" data-key="surah2"><span class="row-label">Surah in rakah 2</span><span class="row-value"></span></button>
+        <button class="row focusable" data-key="live"><span class="row-label">Live follow along</span><span class="row-value"></span></button>
         <button class="row focusable" data-key="bismillah"><span class="row-label">Bismillah</span><span class="row-value"></span></button>
         <button class="row focusable" data-key="pace"><span class="row-label">Pace when quiet</span><span class="row-value"></span></button>
         <button class="row focusable" data-key="mic"><span class="row-label">Mic sensitivity</span><span class="row-value"></span></button>
@@ -28,7 +27,7 @@
       <div class="dock">
         <button id="start" class="primary focusable">Start</button>
       </div>
-      <p class="note">Uses the mic and head motion only while praying. Sound is never saved or sent anywhere.</p>
+      <p class="note">Uses the mic and head motion only while praying. With live follow along on, each thing you say is sent to OpenAI to read the words. This app saves nothing.</p>
     </section>
 
     <!-- Calibration screen -->
@@ -50,6 +49,7 @@
       <footer class="footer">
         <span id="mic-state" class="pill"></span>
         <span id="motion-state" class="pill"></span>
+        <span id="live-state" class="pill"></span>
         <span id="debug" class="debug hidden"></span>
       </footer>
     </section>
@@ -64,7 +64,9 @@
     </section>
 
   </div>
+  <script src="config.js"></script>
   <script src="content.js"></script>
+  <script src="live.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

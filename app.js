@@ -14,13 +14,12 @@
   // ---------- Settings ----------
   var OPTIONS = {
     prayer: P.prayers.map(function (p) { return { v: p.id, label: p.name }; }),
-    surah1: P.surahs.map(function (s) { return { v: s.id, label: s.name }; }),
-    surah2: P.surahs.map(function (s) { return { v: s.id, label: s.name }; }),
+    live: [{ v: 'on', label: 'On' }, { v: 'off', label: 'Off' }],
     bismillah: [{ v: 'quiet', label: 'Quietly' }, { v: 'aloud', label: 'Out loud' }],
     pace: [{ v: 'normal', label: 'Normal' }, { v: 'slow', label: 'Slow' }, { v: 'fast', label: 'Fast' }, { v: 'off', label: 'Off' }],
     mic: [{ v: 'normal', label: 'Normal' }, { v: 'high', label: 'High' }, { v: 'low', label: 'Low' }, { v: 'off', label: 'Off' }],
   };
-  var DEFAULTS = { prayer: 'fajr', surah1: 'ikhlas', surah2: 'kawthar', bismillah: 'quiet', pace: 'normal', mic: 'normal' };
+  var DEFAULTS = { prayer: 'fajr', live: 'on', bismillah: 'quiet', pace: 'normal', mic: 'normal' };
   var settings = loadSettings();
 
   function loadSettings() {
@@ -56,10 +55,6 @@
       var opt = OPTIONS[key].find(function (o) { return o.v === settings[key]; });
       row.querySelector('.row-value').textContent = opt ? opt.label : '';
     });
-    var prayer = getPrayer();
-    rows.forEach(function (row) {
-      if (row.dataset.key === 'surah2') row.style.opacity = prayer.rakat >= 2 ? '1' : '0.4';
-    });
   }
 
   function cycle(key, dir) {
@@ -91,15 +86,17 @@
 
   // ---------- Prayer model ----------
   function getPrayer() { return P.prayers.find(function (p) { return p.id === settings.prayer; }); }
-  function getSurah(id) { return P.surahs.find(function (s) { return s.id === id; }); }
 
   var STAGE_LABEL = {
     stand: 'Standing', ruku: 'Ruku', itidal: 'Rising from ruku', sujood1: 'Sujood 1',
     jalsa: 'Sitting', sujood2: 'Sujood 2', sitmid: 'Tashahhud', sitfinal: 'Final sitting',
   };
 
-  function adhkarPage(block) {
-    return { title: block.title, lines: block.lines.map(function (l) { return { say: l.say, en: l.en, spoken: true }; }) };
+  function adhkarPage(block, key) {
+    return {
+      title: block.title, key: key,
+      lines: block.lines.map(function (l) { return { say: l.say, en: l.en, spoken: !l.extra, extra: !!l.extra }; }),
+    };
   }
 
   function pagesFor(stage, rakah) {
@@ -116,20 +113,14 @@
       P.fatiha.lines.forEach(function (l) { fatiha.push({ n: l.n, en: l.en, spoken: true }); });
       fatiha.push({ say: P.ameen.say, en: P.ameen.en, spoken: true });
       list.push({ title: P.fatiha.title, lines: fatiha });
-      if (rakah <= 2) {
-        var s = getSurah(rakah === 1 ? settings.surah1 : settings.surah2);
-        var lines = [{ en: P.bismillah.en, spoken: aloud, bism: true }];
-        s.lines.forEach(function (en, i) { lines.push({ n: i + 1, en: en, spoken: true }); });
-        list.push({ title: s.name, lines: lines });
-      }
       return list;
     }
-    if (stage === 'ruku') return [adhkarPage(P.ruku)];
-    if (stage === 'itidal') return [adhkarPage(P.itidal)];
-    if (stage === 'sujood1' || stage === 'sujood2') return [adhkarPage(P.sujood)];
-    if (stage === 'jalsa') return [adhkarPage(P.jalsa)];
-    if (stage === 'sitmid') return [adhkarPage(P.tashahhud)];
-    if (stage === 'sitfinal') return [adhkarPage(P.tashahhud), adhkarPage(P.salawat), adhkarPage(P.ending)];
+    if (stage === 'ruku') return [adhkarPage(P.ruku, 'ruku')];
+    if (stage === 'itidal') return [adhkarPage(P.itidal, 'itidal')];
+    if (stage === 'sujood1' || stage === 'sujood2') return [adhkarPage(P.sujood, 'sujood')];
+    if (stage === 'jalsa') return [adhkarPage(P.jalsa, 'jalsa')];
+    if (stage === 'sitmid') return [adhkarPage(P.tashahhud, 'tashahhud')];
+    if (stage === 'sitfinal') return [adhkarPage(P.tashahhud, 'tashahhud'), adhkarPage(P.salawat, 'salawat'), adhkarPage(P.ending, 'ending')];
     return [];
   }
 
@@ -139,6 +130,7 @@
   var st = {
     rakat: 2, rakah: 1, stage: 'stand', pages: [], pageIdx: 0, cursor: 0,
     pageShownAt: 0, lineStartedAt: 0, lastVoiceAt: 0, sawDownWhileSitting: false, stageAt: 0,
+    stageSeq: 0, lastQ: null,
   };
 
   function page() { return st.pages[st.pageIdx]; }
@@ -151,6 +143,8 @@
     var now = Date.now();
     st.stage = stage;
     st.stageAt = now;
+    st.stageSeq++;
+    if (stage === 'stand') st.lastQ = null;
     st.pages = pagesFor(stage, st.rakah);
     st.pageIdx = 0;
     var pg = page();
@@ -270,6 +264,7 @@
     }
     var currentEl = null;
     pg.lines.forEach(function (l, i) {
+      if (l.extra && i !== st.cursor) return;
       var d = document.createElement('div');
       d.className = 'line';
       if (pg.opening) d.classList.add('current');
@@ -411,7 +406,7 @@
 
   // ---------- Microphone (loudness only) ----------
   var mic = {
-    status: 'idle', stream: null, ctx: null, analyser: null, buf: null, timer: null, request: 0,
+    status: 'idle', stream: null, ctx: null, analyser: null, buf: null, timer: null, request: 0, capture: null,
     floor: 0.004, rms: 0, voicedMs: 0, silentMs: 0, inUtt: false, uttStart: 0,
   };
   var MIC_LEVELS = { normal: { mult: 3.0, min: 0.010 }, high: { mult: 2.2, min: 0.005 }, low: { mult: 4.5, min: 0.018 } };
@@ -453,6 +448,13 @@
       mic.analyser.fftSize = 1024;
       mic.buf = new Float32Array(mic.analyser.fftSize);
       src.connect(mic.analyser);
+      if (window.SalahLive && SalahLive.enabled() && settings.live === 'on') {
+        try {
+          mic.capture = new SalahLive.Capture(mic.ctx, src);
+          // Very long breath: send what we have so far and keep recording.
+          mic.capture.onTooLong = function () { onUtteranceEnd(mic.capture.take(true), true); };
+        } catch (e) { mic.capture = null; }
+      }
       mic.voicedMs = mic.silentMs = 0;
       mic.inUtt = false;
       mic.timer = setInterval(vadTick, 50);
@@ -470,6 +472,7 @@
     mic.timer = null;
     if (mic.stream) mic.stream.getTracks().forEach(function (t) { t.stop(); });
     mic.stream = null;
+    if (mic.capture) { mic.capture.close(); mic.capture = null; }
     if (mic.ctx) { try { mic.ctx.close(); } catch (e) { /* ignore */ } }
     mic.ctx = mic.analyser = null;
     mic.inUtt = false;
@@ -493,6 +496,7 @@
       if (!mic.inUtt && mic.voicedMs >= 150) {
         mic.inUtt = true;
         mic.uttStart = now - mic.voicedMs;
+        if (mic.capture) mic.capture.start();
         onSpeechStart();
       }
     } else {
@@ -501,7 +505,8 @@
       if (mic.silentMs >= 200) mic.voicedMs = 0;
       if (mic.inUtt && mic.silentMs >= PAUSE_MS) {
         mic.inUtt = false;
-        if (now - mic.uttStart - mic.silentMs >= MIN_UTT_MS) onUtteranceEnd();
+        if (now - mic.uttStart - mic.silentMs >= MIN_UTT_MS) onUtteranceEnd(mic.capture ? mic.capture.take(false) : null);
+        else if (mic.capture) mic.capture.cancel();
       }
     }
     if (DEBUG) updateDebug();
@@ -512,12 +517,127 @@
     var pg = page();
     // Opening: the first Allahu Akbar comes right away; recitation that starts later is Al Fatiha.
     if (pg.opening && Date.now() - st.pageShownAt >= 3000) goPage(st.pageIdx + 1);
+    // Following along: guess you are starting the next ayah until the words come back.
+    if (pg.live === 'quran' && st.cursor < pg.lines.length - 1 && pg.lines[st.cursor + 1].upcoming) {
+      st.cursor++;
+      st.lineStartedAt = Date.now();
+      renderPage();
+    }
   }
 
-  function onUtteranceEnd() {
+  function onUtteranceEnd(chunks, partial) {
     if (currentScreen !== 'pray') return;
-    if (page().opening) return;
+    var useLive = chunks && chunks.length && live.ok !== false && settings.live === 'on' && window.SalahLive && SalahLive.enabled();
+    if (useLive) return sendClip(chunks, partial);
+    if (page().opening || partial) return;
     nextLine();
+  }
+
+  // ---------- Live follow along ----------
+  var live = { ok: null, seq: 0, applied: 0, failures: 0 };
+  var STAGE_BLOCKS = {
+    stand: ['opening'], ruku: ['ruku'], itidal: ['itidal'], sujood1: ['sujood'], sujood2: ['sujood'],
+    jalsa: ['jalsa'], sitmid: ['tashahhud'], sitfinal: ['tashahhud', 'salawat', 'ending'],
+  };
+
+  function setLivePill(text, on) {
+    var el = $('live-state');
+    el.textContent = text;
+    el.className = 'pill' + (on ? ' ok' : '');
+  }
+
+  function sendClip(chunks, partial) {
+    var seq = ++live.seq;
+    var stageSeq = st.stageSeq;
+    var wav = SalahLive.toWav(chunks, mic.ctx ? mic.ctx.sampleRate : 48000);
+    var prompt = st.lastQ != null && SalahLive.Q.ready ? SalahLive.Q.ar[st.lastQ] : '';
+    SalahLive.transcribe(wav, prompt).then(function (text) {
+      live.failures = 0;
+      setLivePill('Live on', true);
+      if (DEBUG) $('debug').textContent = text.slice(0, 40);
+      var standing = st.stage === 'stand' || !motion.base;
+      var expect = null;
+      if (st.lastQ != null && SalahLive.Q.ready && st.lastQ + 1 < SalahLive.Q.ar.length &&
+          SalahLive.Q.surahOf[st.lastQ + 1] === SalahLive.Q.surahOf[st.lastQ]) expect = st.lastQ + 1;
+      var m = SalahLive.match(text, { standing: standing, expect: expect, last: st.lastQ, blocks: STAGE_BLOCKS[st.stage] || [] });
+      if (seq < live.applied || currentScreen !== 'pray') return;
+      // Quran only counts while standing; anything else said in other positions is translated instead.
+      if (m.kind === 'quran' && !standing) m = { kind: 'other', words: SalahLive.norm(text).split(' ').length };
+      if (m.kind === 'quran') {
+        if (st.stageSeq !== stageSeq) return;
+        live.applied = seq;
+        showQuran(m);
+      } else if (m.kind === 'dhikr') {
+        live.applied = seq;
+        showDhikr(m);
+      } else if (m.kind === 'other' && m.words >= 2 && !partial) {
+        SalahLive.translate(wav).then(function (en) {
+          if (seq < live.applied || currentScreen !== 'pray' || !en.trim()) return;
+          live.applied = seq;
+          showOwnWords(en.trim());
+        }).catch(function () { /* keep what is shown */ });
+      }
+    }).catch(function () {
+      live.failures++;
+      setLivePill(live.failures >= 2 ? 'Live offline: following pauses' : 'Live: retrying', false);
+      if (!page().opening && !partial) nextLine();
+    });
+  }
+
+  function ayahLine(i, cls) {
+    var Q = SalahLive.Q;
+    return { n: i - Q.starts[Q.surahOf[i]] + 1, en: Q.en[i], spoken: true, upcoming: cls === 'next' };
+  }
+
+  function showQuran(m) {
+    var Q = SalahLive.Q;
+    var s = Q.surahOf[m.start];
+    // Bismillah before a surah: show it on its own, without jumping back to Al Fatiha.
+    if (m.start === 0 && m.end === 0 && st.lastQ != null && st.lastQ !== 0) {
+      st.pages = [{ title: 'Before the surah', live: 'dhikr', lines: [{ say: P.bismillah.say, en: P.bismillah.en, spoken: true }] }];
+      st.pageIdx = 0; st.cursor = 0; st.lineStartedAt = Date.now();
+      renderPage();
+      return;
+    }
+    var lines = [];
+    var first = Math.max(Q.starts[s], m.start - 1);
+    for (var i = first; i <= m.end; i++) lines.push(ayahLine(i));
+    var cursor = lines.length - 1;
+    var after = m.end + 1;
+    if (after < Q.ar.length && Q.surahOf[after] === s) lines.push(ayahLine(after, 'next'));
+    if (s === 0 && m.end === Q.starts[1] - 1) lines.push({ say: P.ameen.say, en: P.ameen.en, spoken: true, upcoming: true });
+    st.lastQ = m.end;
+    st.pages = [{ title: P.surahNames[s] + ' (' + (s + 1) + ')', live: 'quran', lines: lines }];
+    st.pageIdx = 0;
+    st.cursor = cursor;
+    st.lineStartedAt = Date.now();
+    renderPage();
+  }
+
+  function showDhikr(m) {
+    if (m.block === 'ameen') {
+      st.pages = [{ title: 'Ameen', live: 'dhikr', lines: [{ say: P.ameen.say, en: P.ameen.en, spoken: true }] }];
+      st.pageIdx = 0; st.cursor = 0;
+    } else {
+      var idx = -1;
+      st.pages.forEach(function (pg, i) { if (pg.key === m.block) idx = i; });
+      if (idx < 0) {
+        var pg = adhkarPage(P[m.block], m.block);
+        pg.live = 'dhikr';
+        st.pages = [pg];
+        idx = 0;
+      }
+      st.pageIdx = idx;
+      st.cursor = m.end;
+    }
+    st.lineStartedAt = Date.now();
+    renderPage();
+  }
+
+  function showOwnWords(en) {
+    st.pages = [{ title: 'What you said', live: 'other', lines: [{ en: en, spoken: true }] }];
+    st.pageIdx = 0; st.cursor = 0; st.lineStartedAt = Date.now();
+    renderPage();
   }
 
   // ---------- Quiet pace ----------
@@ -527,6 +647,7 @@
   function paceTick() {
     if (currentScreen !== 'pray' || settings.pace === 'off') return;
     if (mic.inUtt) return;
+    if (page().live) return;
     if (!hasMoreAhead()) return;
     var pg = page();
     var since = Date.now() - Math.max(st.lineStartedAt, st.lastVoiceAt);
@@ -602,6 +723,14 @@
 
   function beginPraying() {
     show('pray');
+    live.ok = null; live.failures = 0;
+    if (settings.live === 'on' && window.SalahLive && SalahLive.enabled()) {
+      setLivePill(SalahLive.Q.ready ? 'Live on' : 'Loading Quran', SalahLive.Q.ready);
+      SalahLive.load().then(function () { if (live.failures === 0) setLivePill('Live on', true); })
+        .catch(function () { setLivePill('Quran data did not load', false); });
+    } else {
+      setLivePill('', false);
+    }
     st.lastVoiceAt = 0;
     setStage('stand');
     clearInterval(paceTimer);
